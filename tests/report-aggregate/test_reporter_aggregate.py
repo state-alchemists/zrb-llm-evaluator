@@ -946,3 +946,83 @@ def test_generated_timestamp_derived_from_experiment_timestamps(
     generate_markdown_report(exp_b, out_b)
     text_b = out_b.read_text(encoding="utf-8")
     assert f"**Generated**: {exp_b.started_at.isoformat()}\n" in text_b
+
+
+# ---------------------------------------------------------------------------
+# REPORT-AGGREGATE:REQ-036
+# ---------------------------------------------------------------------------
+
+
+def test_efficiency_divides_by_passing_trials(tmp_path: Path) -> None:
+    """Tokens per pass divide by the trials that passed, not by every trial.
+
+    ``wasteful:w`` and ``steady:s`` both pass once; the first also spends a
+    failing trial's tokens, so only the per-pass figure tells them apart.
+    """
+    trials = [
+        _make_trial(
+            model="wasteful:w",
+            test_case="c-1",
+            trial_index=1,
+            status="EXCELLENT",
+            duration=10.0,
+            total_tokens=1000,
+        ),
+        _make_trial(
+            model="wasteful:w",
+            test_case="c-1",
+            trial_index=2,
+            status="FAIL",
+            duration=10.0,
+            total_tokens=9000,
+        ),
+        _make_trial(
+            model="steady:s",
+            test_case="c-1",
+            trial_index=1,
+            status="EXCELLENT",
+            duration=20.0,
+            total_tokens=2000,
+        ),
+    ]
+    exp = _make_experiment(trials)
+    out = tmp_path / "report.md"
+    generate_markdown_report(exp, out)
+    text = out.read_text(encoding="utf-8")
+    rows = _table_rows(_slice_section(text, "## Efficiency"))
+    cells = {_row_cells(r)[0]: _row_cells(r) for r in rows}
+
+    assert cells["wasteful:w"][1] == "1/2", cells["wasteful:w"]
+    assert cells["wasteful:w"][2] == "10,000", cells["wasteful:w"]
+    assert cells["steady:s"][2] == "2,000", cells["steady:s"]
+    # Ascending by tokens per pass: the model that wasted less comes first.
+    assert [_row_cells(r)[0] for r in rows] == ["steady:s", "wasteful:w"]
+
+
+def test_efficiency_omits_a_model_that_never_passed(tmp_path: Path) -> None:
+    """A model with no passing trial is left out rather than divided by zero."""
+    trials = [
+        _make_trial(
+            model="broken:b",
+            test_case="c-1",
+            trial_index=1,
+            status="FAIL",
+            duration=5.0,
+            total_tokens=500,
+        ),
+        _make_trial(
+            model="fine:f",
+            test_case="c-1",
+            trial_index=1,
+            status="PASS",
+            duration=5.0,
+            total_tokens=500,
+        ),
+    ]
+    exp = _make_experiment(trials)
+    out = tmp_path / "report.md"
+    generate_markdown_report(exp, out)
+    text = out.read_text(encoding="utf-8")
+    section = _slice_section(text, "## Efficiency")
+    assert "fine:f" in section
+    assert "broken:b" not in section

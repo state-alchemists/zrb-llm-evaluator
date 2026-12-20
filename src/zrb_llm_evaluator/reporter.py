@@ -189,6 +189,7 @@ class _AggregateBuckets:
     model_input_tokens: dict[str, int] = field(default_factory=dict)
     model_output_tokens: dict[str, int] = field(default_factory=dict)
     model_cache_read_tokens: dict[str, int] = field(default_factory=dict)
+    model_total_tokens: dict[str, int] = field(default_factory=dict)
     model_scores: dict[str, list[float]] = field(default_factory=dict)
     total: int = 0
 
@@ -217,6 +218,9 @@ def _collect_aggregates(results: list[TrialResult]) -> _AggregateBuckets:
         )
         b.model_cache_read_tokens[r.model] = (
             b.model_cache_read_tokens.get(r.model, 0) + r.cache_read_tokens
+        )
+        b.model_total_tokens[r.model] = (
+            b.model_total_tokens.get(r.model, 0) + r.total_tokens
         )
         if r.verification_result is not None:
             b.model_scores.setdefault(r.model, []).append(r.verification_result.score)
@@ -309,6 +313,50 @@ def _render_by_model(b: _AggregateBuckets) -> list[str]:
             f"| {model} | {c.trials} | {c.excellent} | {c.passed} | "
             f"{c.failed} | {c.timeout} | {c.error} | {in_tok} | {out_tok} | "
             f"{cache_tok} | {cache_share} | {avg:.1f} |\n"
+        )
+    return lines
+
+
+# @sdlc REPORT-AGGREGATE:REQ-036
+def _render_efficiency(b: _AggregateBuckets) -> list[str]:
+    """Render what one *passing* trial cost in tokens and wall-clock.
+
+    Raw per-model totals cannot be compared: a model that failed and retried
+    spends more without having bought more, and one that gave up early looks
+    thrifty. Divided by the trials that passed, the same numbers answer the
+    reader's question — what does a solved case cost. A model with no passing
+    trial is left out rather than shown as an infinite cost.
+    """
+    rows: list[tuple[str, int, int, float, float]] = []
+    for model, c in b.by_model.items():
+        passing = c.excellent + c.passed
+        if passing <= 0:
+            continue
+        total = b.model_total_tokens.get(model, 0)
+        rows.append(
+            (
+                model,
+                passing,
+                c.trials,
+                total / passing,
+                b.model_duration_sum.get(model, 0.0) / passing,
+            )
+        )
+    if not rows:
+        return []
+    rows.sort(key=lambda r: (r[3], r[0]))
+    lines: list[str] = [
+        "\n## Efficiency\n\n",
+        "Tokens and wall-clock per **passing** trial (EXCELLENT or PASS), "
+        "ascending by tokens. Work spent on trials that failed is divided by the "
+        "passes it bought, not hidden in a total.\n\n",
+        "| Model | Passed | Tokens / pass | Duration / pass (s) |\n",
+        "|-------|--------|---------------|---------------------|\n",
+    ]
+    for model, passing, trials, tokens_per_pass, duration_per_pass in rows:
+        lines.append(
+            f"| {model} | {passing}/{trials} | {tokens_per_pass:,.0f} | "
+            f"{duration_per_pass:.1f} |\n"
         )
     return lines
 
@@ -528,6 +576,7 @@ def generate_markdown_report(experiment: Experiment, output_path: Path) -> Repor
     lines.extend(_render_overall_status(aggregates))
     lines.extend(_render_leaderboard(aggregates))
     lines.extend(_render_by_model(aggregates))
+    lines.extend(_render_efficiency(aggregates))
     lines.extend(_render_by_test_case(aggregates))
     lines.extend(_render_grid(aggregates))
     lines.extend(_render_stability(aggregates))
