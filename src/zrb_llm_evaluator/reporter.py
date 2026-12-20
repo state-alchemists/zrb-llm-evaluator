@@ -188,6 +188,7 @@ class _AggregateBuckets:
     model_duration_sum: dict[str, float] = field(default_factory=dict)
     model_input_tokens: dict[str, int] = field(default_factory=dict)
     model_output_tokens: dict[str, int] = field(default_factory=dict)
+    model_cache_read_tokens: dict[str, int] = field(default_factory=dict)
     model_scores: dict[str, list[float]] = field(default_factory=dict)
     total: int = 0
 
@@ -213,6 +214,9 @@ def _collect_aggregates(results: list[TrialResult]) -> _AggregateBuckets:
         )
         b.model_output_tokens[r.model] = (
             b.model_output_tokens.get(r.model, 0) + r.output_tokens
+        )
+        b.model_cache_read_tokens[r.model] = (
+            b.model_cache_read_tokens.get(r.model, 0) + r.cache_read_tokens
         )
         if r.verification_result is not None:
             b.model_scores.setdefault(r.model, []).append(r.verification_result.score)
@@ -290,18 +294,21 @@ def _render_by_model(b: _AggregateBuckets) -> list[str]:
     lines: list[str] = [
         "\n## By Model\n\n",
         "| Model | Trials | 👍 | ✅ | ❌ | ⏱️ | ⚠️ | Input Tokens | Output Tokens | "
-        "Avg dur (s) |\n",
+        "Cache Read | Cache Share | Avg dur (s) |\n",
         "|-------|--------|----|----|----|----|----|--------------|---------------|"
-        "-------------|\n",
+        "------------|-------------|-------------|\n",
     ]
     for model in sorted(b.by_model):
         c = b.by_model[model]
         avg = (b.model_duration_sum[model] / c.trials) if c.trials > 0 else 0.0
         in_tok = b.model_input_tokens.get(model, 0)
         out_tok = b.model_output_tokens.get(model, 0)
+        cache_tok = b.model_cache_read_tokens.get(model, 0)
+        cache_share = f"{100 * cache_tok / in_tok:.0f}%" if in_tok else _EM_DASH
         lines.append(
             f"| {model} | {c.trials} | {c.excellent} | {c.passed} | "
-            f"{c.failed} | {c.timeout} | {c.error} | {in_tok} | {out_tok} | {avg:.1f} |\n"
+            f"{c.failed} | {c.timeout} | {c.error} | {in_tok} | {out_tok} | "
+            f"{cache_tok} | {cache_share} | {avg:.1f} |\n"
         )
     return lines
 
@@ -497,9 +504,23 @@ def generate_markdown_report(experiment: Experiment, output_path: Path) -> Repor
         f"- **Generated**: {generated_at.isoformat()}\n",
     ]
     cli_version = experiment.config.cli_version
+    cli_label = experiment.config.cli_name.title()
     if cli_version:
-        cli_label = experiment.config.cli_name.title()
         lines.append(f"- **{cli_label} Version**: {cli_version}\n")
+    else:
+        # A missing line reads as "the version did not matter". It did; say so.
+        lines.append(f"- **{cli_label} Version**: not recorded\n")
+    config = experiment.config
+    lines.extend(
+        [
+            f"- **Models**: {len(config.models)} — {', '.join(config.models)}\n",
+            f"- **Test cases**: {len(config.test_case_dirs)}\n",
+            f"- **Trials per cell**: {config.trials}\n",
+            f"- **Timeout per trial**: {config.timeout}s\n",
+            f"- **Parallelism**: {config.parallelism}\n",
+            f"- **Env prefix**: {config.env_prefix}\n",
+        ]
+    )
     lines.append("\n")
 
     # Aggregate sections (REQ-030) — computed at render time only (REQ-033).
