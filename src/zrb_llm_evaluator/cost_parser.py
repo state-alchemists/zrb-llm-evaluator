@@ -28,6 +28,77 @@ _COST_LINE_PATTERN = re.compile(
     r".*?Cache Read:\s*(?P<cache>\d+)"
 )
 
+# 4.x replaced the line above with a short human summary, written every turn
+# from the session's running totals:
+#   💸 12.3k in · 4.5k out · 1.2k cached · 🧠 9.8k ctx
+# The counts are abbreviated, so this is the fallback, not the source: a trial's
+# exact totals come from the per-session rows in its usage log
+# (`parse_usage_log`). The cached span is absent when nothing was cached.
+_SHORT_COST_LINE_PATTERN = re.compile(
+    r"💸\s*(?P<input>[\d.]+[kM]?)\s*in\s*·\s*(?P<output>[\d.]+[kM]?)\s*out"
+    r"(?:\s*·\s*(?P<cache>[\d.]+[kM]?)\s*cached)?"
+)
+
+USAGE_LOG_GLOB = "usage-*.jsonl"
+
+
+def _abbreviated_count(text: str) -> int:
+    """Read a count zrb abbreviated, so ``12.3k`` becomes ``12300``."""
+    suffix = text[-1]
+    if suffix == "k":
+        return int(round(float(text[:-1]) * 1_000))
+    if suffix == "M":
+        return int(round(float(text[:-1]) * 1_000_000))
+    return int(round(float(text)))
+
+
+def parse_usage_log(usage_dir: Path, session: str) -> dict[str, int]:
+    """Sum one session's rows from zrb's ``usage-*.jsonl`` logs.
+
+    zrb writes one JSON row per request, carrying the session it belongs to and
+    the provider's own counts, so a trial's totals are read here rather than
+    off a screen line: nothing is rounded and nothing depends on which UI
+    printed. Rows from other sessions in the same file are skipped, and a line
+    that does not parse is ignored the way zrb's own reader ignores it.
+
+    Args:
+    ----
+        usage_dir: The trial's usage log directory.
+        session: The trial's session name, as passed to `--session`.
+
+    Returns:
+    -------
+        Dict with ``total_tokens``, ``input_tokens``, ``output_tokens`` and
+        ``cache_read_tokens``; zeros when the directory or the session is
+        absent. ``total_tokens`` is input plus output, the pair zrb's summary
+        line reports.
+
+    """
+    result = {
+        "total_tokens": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cache_read_tokens": 0,
+    }
+    if not usage_dir.is_dir():
+        return result
+    for path in sorted(usage_dir.glob(USAGE_LOG_GLOB)):
+        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                row = json.loads(line)
+            except ValueError:
+                continue
+            if row.get("session") != session:
+                continue
+            result["input_tokens"] += int(row.get("input_tokens", 0) or 0)
+            result["output_tokens"] += int(row.get("output_tokens", 0) or 0)
+            result["cache_read_tokens"] += int(row.get("cache_read_tokens", 0) or 0)
+    result["total_tokens"] = result["input_tokens"] + result["output_tokens"]
+    return result
+
 
 # @sdlc EXPERIMENT-RUNNER:REQ-019
 def parse_cost_summary(stdout: str) -> dict[str, int]:
@@ -62,6 +133,14 @@ def parse_cost_summary(stdout: str) -> dict[str, int]:
         result["input_tokens"] = int(last.group("input"))
         result["output_tokens"] = int(last.group("output"))
         result["cache_read_tokens"] = int(last.group("cache"))
+    else:
+        short = list(_SHORT_COST_LINE_PATTERN.finditer(stdout))
+        if short:
+            last = short[-1]
+            result["input_tokens"] = _abbreviated_count(last.group("input"))
+            result["output_tokens"] = _abbreviated_count(last.group("output"))
+            result["cache_read_tokens"] = _abbreviated_count(last.group("cache") or "0")
+            result["total_tokens"] = result["input_tokens"] + result["output_tokens"]
     return result
 
 

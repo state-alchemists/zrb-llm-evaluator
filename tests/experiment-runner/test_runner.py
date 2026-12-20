@@ -362,7 +362,7 @@ class TestTrialRunner:
     async def test_env_var_set_before_invocation(
         self, tmp_path: Path, sample_test_case
     ) -> None:
-        """EXPERIMENT-RUNNER:UT-019: ZRB_LLM_HISTORY_DIR and ZRB_LLM_JOURNAL_DIR set; --session passed."""
+        """EXPERIMENT-RUNNER:UT-019: ZRB_LLM_HISTORY_DIR and ZRB_LLM_USAGE_DIR set; --session passed."""
         config = ExperimentConfig(
             models=["openai:gpt-4o"],
             test_case_dirs=[tmp_path],
@@ -386,7 +386,7 @@ class TestTrialRunner:
         call_kwargs = mock_exec.call_args.kwargs or {}
         env = call_kwargs.get("env", {})
         assert "ZRB_LLM_HISTORY_DIR" in env
-        assert "ZRB_LLM_JOURNAL_DIR" in env
+        assert "ZRB_LLM_USAGE_DIR" in env
 
         # Check --session was passed
         call_args = mock_exec.call_args
@@ -402,7 +402,7 @@ class TestTrialRunner:
     async def test_env_prefix_custom(
         self, tmp_path: Path, sample_test_case
     ) -> None:
-        """EXPERIMENT-RUNNER:UT-048: env_prefix="MYAPP" => MYAPP_LLM_HISTORY_DIR, MYAPP_LLM_JOURNAL_DIR."""
+        """EXPERIMENT-RUNNER:UT-048: env_prefix="MYAPP" => MYAPP_LLM_HISTORY_DIR, MYAPP_LLM_USAGE_DIR."""
         config = ExperimentConfig(
             models=["openai:gpt-4o"],
             test_case_dirs=[tmp_path],
@@ -425,15 +425,15 @@ class TestTrialRunner:
         call_kwargs = mock_exec.call_args.kwargs or {}
         env = call_kwargs.get("env", {})
         assert "MYAPP_LLM_HISTORY_DIR" in env
-        assert "MYAPP_LLM_JOURNAL_DIR" in env
+        assert "MYAPP_LLM_USAGE_DIR" in env
         assert "ZRB_LLM_HISTORY_DIR" not in env
-        assert "ZRB_LLM_JOURNAL_DIR" not in env
+        assert "ZRB_LLM_USAGE_DIR" not in env
 
     @pytest.mark.asyncio
     async def test_journal_env_var_set(
         self, tmp_path: Path, sample_test_case
     ) -> None:
-        """EXPERIMENT-RUNNER:UT-046: ZRB_LLM_JOURNAL_DIR set and is a sibling of HISTORY_DIR."""
+        """EXPERIMENT-RUNNER:UT-046: ZRB_LLM_USAGE_DIR set and is a sibling of HISTORY_DIR."""
         config = ExperimentConfig(
             models=["openai:gpt-4o"],
             test_case_dirs=[tmp_path],
@@ -454,8 +454,8 @@ class TestTrialRunner:
 
         call_kwargs = mock_exec.call_args.kwargs or {}
         env = call_kwargs.get("env", {})
-        assert "ZRB_LLM_JOURNAL_DIR" in env
-        journal_dir = Path(env["ZRB_LLM_JOURNAL_DIR"])
+        assert "ZRB_LLM_USAGE_DIR" in env
+        journal_dir = Path(env["ZRB_LLM_USAGE_DIR"])
         history_dir = Path(env["ZRB_LLM_HISTORY_DIR"])
         # Path ends with /notes
         assert journal_dir.name == "notes"
@@ -466,7 +466,7 @@ class TestTrialRunner:
     async def test_llm_notes_isolated_per_trial(
         self, tmp_path: Path, sample_test_case
     ) -> None:
-        """EXPERIMENT-RUNNER:UT-047: Each trial gets its own ZRB_LLM_JOURNAL_DIR."""
+        """EXPERIMENT-RUNNER:UT-047: Each trial gets its own ZRB_LLM_USAGE_DIR."""
         config = ExperimentConfig(
             models=["openai:gpt-4o"],
             test_case_dirs=[tmp_path],
@@ -493,8 +493,8 @@ class TestTrialRunner:
             await runner.run("openai:gpt-4o", 2)
 
         assert len(captured_envs) == 2
-        journal_1 = captured_envs[0]["ZRB_LLM_JOURNAL_DIR"]
-        journal_2 = captured_envs[1]["ZRB_LLM_JOURNAL_DIR"]
+        journal_1 = captured_envs[0]["ZRB_LLM_USAGE_DIR"]
+        journal_2 = captured_envs[1]["ZRB_LLM_USAGE_DIR"]
         assert journal_1 != journal_2
         assert "trial-1" in journal_1
         assert "trial-2" in journal_2

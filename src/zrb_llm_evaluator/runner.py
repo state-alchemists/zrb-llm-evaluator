@@ -305,12 +305,14 @@ class TrialRunner:
         history_dir = cell_dir / "history"
         history_dir.mkdir(parents=True, exist_ok=True)
 
-        # @sdlc EXPERIMENT-RUNNER:REQ-016: per-trial LLM journal isolation. Sibling of
-        # workdir/ and history/ inside cell_dir; zrb's journal writer
-        # honors {env_prefix}_LLM_JOURNAL_DIR (default ZRB_LLM_JOURNAL_DIR,
-        # which itself defaults to ~/.zrb/llm-notes/).
-        journal_dir = cell_dir / "notes"
-        journal_dir.mkdir(parents=True, exist_ok=True)
+        # @sdlc EXPERIMENT-RUNNER:REQ-016: per-trial state isolation. Sibling of
+        # workdir/ and history/ inside cell_dir; an adapter that can keep its
+        # CLI's own state out of the operator's home points it here. For zrb
+        # that is the usage log (`{env_prefix}_LLM_USAGE_DIR`), whose rows carry
+        # the session name the trial's token counts are read back by. The
+        # directory keeps its old `notes` name so existing cell layouts match.
+        state_dir = cell_dir / "notes"
+        state_dir.mkdir(parents=True, exist_ok=True)
 
         log_path = cell_dir / "stdout.log"
         # @sdlc EXPERIMENT-RUNNER:REQ-035, EXPERIMENT-RUNNER:REQ-040: argv, env, and the
@@ -318,7 +320,7 @@ class TrialRunner:
         # logic lives in the runner itself (RULE-005).
         history_log_path = self._cli_adapter.history_log_path(history_dir, session_name)
         env = self._cli_adapter.build_env(
-            os.environ.copy(), history_dir, journal_dir, self._config.env_prefix,
+            os.environ.copy(), history_dir, state_dir, self._config.env_prefix,
         )
         argv = self._cli_adapter.build_argv(
             self._config.cli_name, model, self._test_case.instruction, session_name,
@@ -394,7 +396,9 @@ class TrialRunner:
             exit_code = proc.returncode or 0
             status: Literal["EXCELLENT", "PASS", "FAIL", "TIMEOUT", "ERROR"]
             # @sdlc EXPERIMENT-RUNNER:REQ-039: usage is exclusively adapter-derived.
-            usage = self._cli_adapter.parse_usage(stdout)
+            usage = self._cli_adapter.parse_usage(
+                stdout, usage_dir=state_dir, session=session_name,
+            )
 
             # Determine status based on exit code and verification markers
             # @sdlc EXPERIMENT-RUNNER:REQ-007: verification marker overrides exit code,

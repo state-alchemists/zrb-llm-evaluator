@@ -63,7 +63,12 @@ class _StubAdapter:
         """Return a fixed history file path."""
         return history_dir / f"{session_name}.json"
 
-    def parse_usage(self, stdout: str) -> UsageSummary:
+    def parse_usage(
+        self,
+        stdout: str,
+        usage_dir: Path | None = None,
+        session: str | None = None,
+    ) -> UsageSummary:
         """Return the pre-configured usage summary."""
         return self._usage
 
@@ -182,7 +187,7 @@ class TestDefaultCliTemplateIsZrb:
         assert "--session" in args  # type: ignore[operator]
         env = captured["kwargs"]["env"]  # type: ignore[index]
         assert "ZRB_LLM_HISTORY_DIR" in env  # type: ignore[operator]
-        assert "ZRB_LLM_JOURNAL_DIR" in env  # type: ignore[operator]
+        assert "ZRB_LLM_USAGE_DIR" in env  # type: ignore[operator]
         # Same usage parsing as pre-feature (UT-022).
         assert result.total_tokens == 150
         assert result.input_tokens == 100

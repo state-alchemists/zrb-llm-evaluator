@@ -42,7 +42,7 @@ class FakeAdapter:
         """Return a fixed history file path under ``history_dir``."""
         return history_dir / f"{session_name}.json"
 
-    def parse_usage(self, stdout: str) -> UsageSummary:
+    def parse_usage(self, stdout: str, usage_dir=None, session=None) -> UsageSummary:
         """Return a fixed, recognizable ``UsageSummary``."""
         CALLS.append("parse_usage")
         return UsageSummary(total_tokens=7, input_tokens=5, output_tokens=2)
