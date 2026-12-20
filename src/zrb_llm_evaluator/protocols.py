@@ -138,13 +138,24 @@ class CliAdapter(Protocol):
         """
         ...
 
-    def parse_usage(self, stdout: str) -> UsageSummary:
+    def parse_usage(
+        self,
+        stdout: str,
+        usage_dir: Path | None = None,
+        session: str | None = None,
+    ) -> UsageSummary:
         """Extract token/cost usage from captured subprocess stdout.
 
         Args:
         ----
             stdout: The full captured subprocess stdout (and stderr, since
                 the runner streams both to the same log).
+            usage_dir: The trial's per-cell state directory, where an adapter
+                whose CLI can write a usage log keeps it; ``None`` when the
+                runner did not make one. Adapters that only scrape stdout
+                ignore it.
+            session: The trial's unique session name, for reading that log
+                without taking another session's rows in the same file.
 
         Returns:
         -------

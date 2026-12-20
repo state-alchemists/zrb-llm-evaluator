@@ -43,7 +43,11 @@ import json
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
-from zrb_llm_evaluator.cost_parser import count_tool_calls_from_history, parse_cost_summary
+from zrb_llm_evaluator.cost_parser import (
+    count_tool_calls_from_history,
+    parse_cost_summary,
+    parse_usage_log,
+)
 from zrb_llm_evaluator.models import UsageSummary
 from zrb_llm_evaluator.protocols import CliAdapter
 
@@ -91,20 +95,42 @@ class ZrbCliAdapter:
         journal_dir: Path,
         env_prefix: str,
     ) -> dict[str, str]:
-        """Overlay ``{env_prefix}_LLM_HISTORY_DIR``/``{env_prefix}_LLM_JOURNAL_DIR``."""
+        """Overlay ``{env_prefix}_LLM_HISTORY_DIR`` and ``{env_prefix}_LLM_USAGE_DIR``.
+
+        The third directory arrived as the LLM journal's. zrb removed the
+        journal in 3.33.0 and retired the name at 4.0.0, so a trial that
+        exported it was writing notes into the operator's real store. It now
+        holds the usage logs (``usage-YYYY-MM.jsonl``), which is where a
+        trial's exact token counts are read from.
+        """
         env = dict(base_env)
         env[f"{env_prefix}_LLM_HISTORY_DIR"] = str(history_dir)
-        env[f"{env_prefix}_LLM_JOURNAL_DIR"] = str(journal_dir)
+        env[f"{env_prefix}_LLM_USAGE_DIR"] = str(journal_dir)
         return env
 
     def history_log_path(self, history_dir: Path, session_name: str) -> Path:
         """Return the path zrb itself writes the session history JSON to."""
         return history_dir / f"{session_name}.json"
 
-    def parse_usage(self, stdout: str) -> UsageSummary:
-        """Parse zrb's ``💸`` usage summary line (REQ-019)."""
-        fields = parse_cost_summary(stdout)
-        return UsageSummary(**fields)
+    def parse_usage(
+        self,
+        stdout: str,
+        usage_dir: Path | None = None,
+        session: str | None = None,
+    ) -> UsageSummary:
+        """Return the trial's token counts, preferring zrb's own usage log.
+
+        Since 4.x the ``💸`` line is a short human summary with abbreviated
+        counts, so the exact totals come from the ``usage-YYYY-MM.jsonl`` rows
+        the run wrote under the per-trial usage directory: each row carries the
+        session it belongs to and the provider's own counts. The stdout line
+        stays as the fallback for a run that wrote no log.
+        """
+        if usage_dir is not None and session:
+            logged = parse_usage_log(usage_dir, session)
+            if logged["total_tokens"]:
+                return UsageSummary(**logged)
+        return UsageSummary(**parse_cost_summary(stdout))
 
     def extract_tool_calls(self, history_log_path: Path) -> tuple[list[str], int]:
         """Extract tool-call names from the zrb history JSON (REQ-019)."""
@@ -196,7 +222,12 @@ class ClaudeCodeCliAdapter:
         """Return where the runner should snapshot Claude Code's JSON output."""
         return history_dir / f"{session_name}.json"
 
-    def parse_usage(self, stdout: str) -> UsageSummary:
+    def parse_usage(
+        self,
+        stdout: str,
+        usage_dir: Path | None = None,
+        session: str | None = None,
+    ) -> UsageSummary:
         """Parse token usage from the final ``result`` event's ``usage`` block.
 
         The last top-level object carrying a ``usage`` dict wins — in
@@ -312,7 +343,12 @@ class OpencodeCliAdapter:
         """Return where the runner should snapshot opencode's captured output."""
         return history_dir / f"{session_name}.json"
 
-    def parse_usage(self, stdout: str) -> UsageSummary:
+    def parse_usage(
+        self,
+        stdout: str,
+        usage_dir: Path | None = None,
+        session: str | None = None,
+    ) -> UsageSummary:
         """Sum per-step token counts across all ``step_finish`` events."""
         input_tokens = 0
         output_tokens = 0
