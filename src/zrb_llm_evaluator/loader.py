@@ -1,8 +1,8 @@
-# GENERATED FROM SPEC: .sdlc/specs/experiment-runner/spec.md
+"""Test case discovery, loading, and validation."""
+
+# SPEC: .sdlc/specs/experiment-runner/spec.md
 # IMPLEMENTS: EXPERIMENT-RUNNER:REQ-013, EXPERIMENT-RUNNER:REQ-015, EXPERIMENT-RUNNER:REQ-024,
 # IMPLEMENTS: EXPERIMENT-RUNNER:REQ-034, RULE-001, RULE-004
-
-"""Test case discovery, loading, and validation."""
 
 from __future__ import annotations
 

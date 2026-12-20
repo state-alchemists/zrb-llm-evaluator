@@ -1,4 +1,4 @@
-# GENERATED FROM SPEC: .sdlc/specs/experiment-runner/spec.md
+# SPEC: .sdlc/specs/experiment-runner/spec.md
 # IMPLEMENTS: EXPERIMENT-RUNNER:REQ-006, EXPERIMENT-RUNNER:REQ-014, RULE-006
 
 [build-system]

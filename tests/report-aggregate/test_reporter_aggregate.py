@@ -1,12 +1,22 @@
-# COVERS: REPORT-AGGREGATE:REQ-030, REPORT-AGGREGATE:REQ-031, REPORT-AGGREGATE:REQ-032, REPORT-AGGREGATE:REQ-033, REPORT-AGGREGATE:REQ-034, REPORT-AGGREGATE:REQ-035, REPORT-AGGREGATE:REQ-036,
-# COVERS: REPORT-AGGREGATE:REQ-037, REPORT-AGGREGATE:REQ-038, REPORT-AGGREGATE:REQ-039, REPORT-AGGREGATE:REQ-040, REPORT-AGGREGATE:REQ-041, REPORT-AGGREGATE:REQ-042, REPORT-AGGREGATE:REQ-043,
-# COVERS: REPORT-AGGREGATE:NFR-002, REPORT-AGGREGATE:NFR-003, REPORT-AGGREGATE:NFR-004,
-# COVERS: UT-A001, UT-A002, UT-A003, UT-A004, UT-A005, UT-A006, UT-A007,
-# COVERS: UT-A008, UT-A009, UT-A010, UT-A011, UT-A012, UT-A013, UT-A014,
-# COVERS: UT-A015, UT-A016, UT-A017, UT-A018, UT-A019, UT-A020, UT-A021,
-# COVERS: UT-A022, UT-A023, UT-A024, UT-A025, UT-A026, UT-A027
-
 """Unit tests for the aggregate sections of the Markdown report."""
+
+# SPEC: .sdlc/specs/report-aggregate/spec.md
+# COVERS: REPORT-AGGREGATE:REQ-030, REPORT-AGGREGATE:REQ-031, REPORT-AGGREGATE:REQ-032,
+# COVERS: REPORT-AGGREGATE:REQ-033, REPORT-AGGREGATE:REQ-034, REPORT-AGGREGATE:REQ-035,
+# COVERS: REPORT-AGGREGATE:REQ-036, REPORT-AGGREGATE:REQ-037, REPORT-AGGREGATE:REQ-038,
+# COVERS: REPORT-AGGREGATE:REQ-039, REPORT-AGGREGATE:REQ-040, REPORT-AGGREGATE:REQ-041,
+# COVERS: REPORT-AGGREGATE:REQ-042, REPORT-AGGREGATE:REQ-043, REPORT-AGGREGATE:REQ-044,
+# COVERS: REPORT-AGGREGATE:NFR-002, REPORT-AGGREGATE:NFR-003, REPORT-AGGREGATE:NFR-004,
+# COVERS: REPORT-AGGREGATE:UT-A001, REPORT-AGGREGATE:UT-A002, REPORT-AGGREGATE:UT-A003,
+# COVERS: REPORT-AGGREGATE:UT-A004, REPORT-AGGREGATE:UT-A005, REPORT-AGGREGATE:UT-A006,
+# COVERS: REPORT-AGGREGATE:UT-A007, REPORT-AGGREGATE:UT-A008, REPORT-AGGREGATE:UT-A009,
+# COVERS: REPORT-AGGREGATE:UT-A010, REPORT-AGGREGATE:UT-A011, REPORT-AGGREGATE:UT-A012,
+# COVERS: REPORT-AGGREGATE:UT-A013, REPORT-AGGREGATE:UT-A014, REPORT-AGGREGATE:UT-A015,
+# COVERS: REPORT-AGGREGATE:UT-A016, REPORT-AGGREGATE:UT-A017, REPORT-AGGREGATE:UT-A018,
+# COVERS: REPORT-AGGREGATE:UT-A019, REPORT-AGGREGATE:UT-A020, REPORT-AGGREGATE:UT-A021,
+# COVERS: REPORT-AGGREGATE:UT-A022, REPORT-AGGREGATE:UT-A023, REPORT-AGGREGATE:UT-A024,
+# COVERS: REPORT-AGGREGATE:UT-A025, REPORT-AGGREGATE:UT-A026, REPORT-AGGREGATE:UT-A027,
+# COVERS: REPORT-AGGREGATE:UT-A028, REPORT-AGGREGATE:UT-A029
 
 from __future__ import annotations
 
@@ -1026,3 +1036,44 @@ def test_efficiency_omits_a_model_that_never_passed(tmp_path: Path) -> None:
     section = _slice_section(text, "## Efficiency")
     assert "fine:f" in section
     assert "broken:b" not in section
+
+
+# @sdlc REPORT-AGGREGATE:REQ-044
+def test_stability_classifies_stable_flaky_broken(tmp_path: Path) -> None:
+    """UT-A028: Stability classifies all-pass, mixed, and zero-pass cells."""
+    trials = [
+        # Seeded out of order to verify ascending (model, test_case) sort.
+        _make_trial(model="z:m2", test_case="case-b", trial_index=1, status="FAIL"),
+        _make_trial(model="z:m2", test_case="case-b", trial_index=2, status="TIMEOUT"),
+        _make_trial(model="a:m1", test_case="case-b", trial_index=1, status="PASS"),
+        _make_trial(model="a:m1", test_case="case-b", trial_index=2, status="FAIL"),
+        _make_trial(model="a:m1", test_case="case-a", trial_index=1, status="EXCELLENT"),
+        _make_trial(model="a:m1", test_case="case-a", trial_index=2, status="PASS"),
+    ]
+    exp = _make_experiment(trials)
+    out = tmp_path / "report.md"
+    generate_markdown_report(exp, out)
+    text = out.read_text(encoding="utf-8")
+
+    rows = _table_rows(_slice_section(text, "## Stability"))
+    parsed = [_row_cells(r) for r in rows]
+    assert parsed == [
+        ["a:m1", "case-a", "2/2 (100%)", "🟢 STABLE"],
+        ["a:m1", "case-b", "1/2 (50%)", "🟡 FLAKY"],
+        ["z:m2", "case-b", "0/2 (0%)", "🔴 BROKEN"],
+    ]
+
+
+# @sdlc REPORT-AGGREGATE:REQ-044
+def test_stability_omitted_when_single_trial_per_cell(tmp_path: Path) -> None:
+    """UT-A029: Stability section is omitted when every cell has one trial."""
+    trials = [
+        _make_trial(model="a:m1", test_case="case-a", trial_index=1, status="PASS"),
+        _make_trial(model="b:m2", test_case="case-a", trial_index=1, status="FAIL"),
+    ]
+    exp = _make_experiment(trials)
+    out = tmp_path / "report.md"
+    generate_markdown_report(exp, out)
+    text = out.read_text(encoding="utf-8")
+
+    assert "## Stability" not in text

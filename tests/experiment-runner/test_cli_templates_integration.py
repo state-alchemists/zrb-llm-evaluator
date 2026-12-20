@@ -1,6 +1,3 @@
-# COVERS: EXPERIMENT-RUNNER:REQ-035, EXPERIMENT-RUNNER:REQ-041, EXPERIMENT-RUNNER:REQ-042,
-# COVERS: EXPERIMENT-RUNNER:IT-007, EXPERIMENT-RUNNER:IT-008, EXPERIMENT-RUNNER:E2E-005
-
 """Integration/E2E tests: running the real CLI against mocked non-zrb binaries.
 
 Exercises the `run` command end-to-end (Typer CLI -> ExperimentConfig ->
@@ -9,6 +6,10 @@ a real subprocess) against small fake executables that stand in for the
 `claude-code` and `opencode` binaries, since neither is assumed to be
 installed in the test environment.
 """
+
+# SPEC: .sdlc/specs/experiment-runner/spec.md
+# COVERS: EXPERIMENT-RUNNER:REQ-035, EXPERIMENT-RUNNER:REQ-041, EXPERIMENT-RUNNER:REQ-042,
+# COVERS: EXPERIMENT-RUNNER:IT-007, EXPERIMENT-RUNNER:IT-008, EXPERIMENT-RUNNER:E2E-005
 
 from __future__ import annotations
 

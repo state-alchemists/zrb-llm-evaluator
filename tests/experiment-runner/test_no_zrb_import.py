@@ -1,6 +1,7 @@
-# COVERS: RULE-005, EXPERIMENT-RUNNER:UT-025
-
 """Test that the runner does not import zrb internals."""
+
+# SPEC: .sdlc/specs/experiment-runner/spec.md
+# COVERS: RULE-005, EXPERIMENT-RUNNER:UT-025
 
 from __future__ import annotations
 

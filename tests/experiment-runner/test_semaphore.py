@@ -1,6 +1,8 @@
-# COVERS: EXPERIMENT-RUNNER:REQ-002, EXPERIMENT-RUNNER:REQ-010, EXPERIMENT-RUNNER:UT-002, EXPERIMENT-RUNNER:UT-012
-
 """Tests for semaphore-based concurrency control."""
+
+# SPEC: .sdlc/specs/experiment-runner/spec.md
+# COVERS: EXPERIMENT-RUNNER:REQ-002, EXPERIMENT-RUNNER:REQ-010,
+# COVERS: EXPERIMENT-RUNNER:UT-002, EXPERIMENT-RUNNER:UT-012
 
 from __future__ import annotations
 

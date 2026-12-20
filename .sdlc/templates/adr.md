@@ -1,0 +1,27 @@
+# ADR-{{NUMBER}}: {{TITLE}}
+
+## Status
+{{Proposed / Accepted / Deprecated / Superseded by ADR-NNN}}
+
+## Context
+{{Why this decision is needed}}
+
+## Decision
+{{The choice made, with specific technology/approach}}
+
+## Consequences
+### Positive
+- {{Gain}}
+### Negative
+- {{Loss}}
+
+## Implements Rules
+*Which `RULE-*` from `.sdlc/rules.md` does this decision satisfy? List them, or write "None — this decision is orthogonal to current rules."*
+- {{RULE-NNN}}
+
+## Verification
+*Strongest enforcement available (`.sdlc/CONVENTIONS.md` § Enforcement hierarchy) — compiler/type, lint rule, CI gate, runtime assertion, or "review only (judgement)".*
+- {{Mechanism}}
+
+## References
+- {{Link or document}}

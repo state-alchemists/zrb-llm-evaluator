@@ -1,6 +1,8 @@
-# COVERS: EXPERIMENT-RUNNER:REQ-013, EXPERIMENT-RUNNER:REQ-034, EXPERIMENT-RUNNER:UT-015
-
 """Tests for test case validation (missing/rejected validators)."""
+
+# SPEC: .sdlc/specs/experiment-runner/spec.md
+# COVERS: EXPERIMENT-RUNNER:REQ-013, EXPERIMENT-RUNNER:REQ-034,
+# COVERS: EXPERIMENT-RUNNER:UT-015, EXPERIMENT-RUNNER:UT-058
 
 from __future__ import annotations
 

@@ -1,5 +1,6 @@
-# GENERATED FROM SPEC: .sdlc/specs/experiment-runner/spec.md,
-#                      .sdlc/specs/report-aggregate/spec.md
+"""Report generation — Markdown and JSON output."""
+
+# SPEC: .sdlc/specs/experiment-runner/spec.md, .sdlc/specs/report-aggregate/spec.md
 # IMPLEMENTS: EXPERIMENT-RUNNER:REQ-003, EXPERIMENT-RUNNER:REQ-017, EXPERIMENT-RUNNER:REQ-025,
 # IMPLEMENTS: EXPERIMENT-RUNNER:REQ-026, EXPERIMENT-RUNNER:REQ-027, EXPERIMENT-RUNNER:REQ-028,
 # IMPLEMENTS: EXPERIMENT-RUNNER:REQ-029
@@ -7,10 +8,8 @@
 # IMPLEMENTS: REPORT-AGGREGATE:REQ-033, REPORT-AGGREGATE:REQ-034, REPORT-AGGREGATE:REQ-035,
 # IMPLEMENTS: REPORT-AGGREGATE:REQ-036, REPORT-AGGREGATE:REQ-037, REPORT-AGGREGATE:REQ-038,
 # IMPLEMENTS: REPORT-AGGREGATE:REQ-039, REPORT-AGGREGATE:REQ-040, REPORT-AGGREGATE:REQ-041,
-# IMPLEMENTS: REPORT-AGGREGATE:REQ-042, REPORT-AGGREGATE:REQ-043, REPORT-AGGREGATE:NFR-002,
-# IMPLEMENTS: REPORT-AGGREGATE:NFR-003, REPORT-AGGREGATE:NFR-004
-
-"""Report generation — Markdown and JSON output."""
+# IMPLEMENTS: REPORT-AGGREGATE:REQ-042, REPORT-AGGREGATE:REQ-043, REPORT-AGGREGATE:REQ-044,
+# IMPLEMENTS: REPORT-AGGREGATE:NFR-002, REPORT-AGGREGATE:NFR-003, REPORT-AGGREGATE:NFR-004
 
 from __future__ import annotations
 
@@ -406,6 +405,7 @@ def _render_grid(b: _AggregateBuckets) -> list[str]:
     return lines
 
 
+# @sdlc REPORT-AGGREGATE:REQ-044
 def _render_stability(b: _AggregateBuckets) -> list[str]:
     """Render the Stability section: per-(model, test_case) pass-rate gate.
 

@@ -1,11 +1,12 @@
-# COVERS: EXPERIMENT-RUNNER:REQ-038, EXPERIMENT-RUNNER:UT-064
-
 """A CliAdapter-shaped class deliberately missing required methods.
 
 Used by ``tests/experiment-runner/test_cli_adapters.py`` (UT-064) to prove
 ``resolve_cli_adapter`` rejects a dotted path that resolves to a class not
 fully implementing the ``CliAdapter`` protocol.
 """
+
+# SPEC: .sdlc/specs/experiment-runner/spec.md
+# COVERS: EXPERIMENT-RUNNER:REQ-038, EXPERIMENT-RUNNER:UT-064
 
 from __future__ import annotations
 

@@ -1,8 +1,3 @@
-# GENERATED FROM SPEC: .sdlc/specs/experiment-runner/spec.md
-# IMPLEMENTS: EXPERIMENT-RUNNER:REQ-035, EXPERIMENT-RUNNER:REQ-036, EXPERIMENT-RUNNER:REQ-037,
-# IMPLEMENTS: EXPERIMENT-RUNNER:REQ-038, EXPERIMENT-RUNNER:REQ-039, EXPERIMENT-RUNNER:REQ-040,
-# IMPLEMENTS: EXPERIMENT-RUNNER:REQ-041, EXPERIMENT-RUNNER:REQ-042, RULE-001, RULE-004, RULE-005
-
 """Built-in ``CliAdapter`` implementations and ``cli_template`` resolution.
 
 Per RULE-005, the runner must invoke the CLI under test via subprocess and
@@ -35,6 +30,11 @@ isn't given (so ``--cli-template claude-code`` doesn't silently invoke
 CLI's version (zrb has a ``version`` subcommand; ``claude version`` would
 be read as a prompt, so guessing is not safe there).
 """
+
+# SPEC: .sdlc/specs/experiment-runner/spec.md
+# IMPLEMENTS: EXPERIMENT-RUNNER:REQ-035, EXPERIMENT-RUNNER:REQ-036, EXPERIMENT-RUNNER:REQ-037,
+# IMPLEMENTS: EXPERIMENT-RUNNER:REQ-038, EXPERIMENT-RUNNER:REQ-039, EXPERIMENT-RUNNER:REQ-040,
+# IMPLEMENTS: EXPERIMENT-RUNNER:REQ-041, EXPERIMENT-RUNNER:REQ-042, RULE-001, RULE-004, RULE-005
 
 from __future__ import annotations
 

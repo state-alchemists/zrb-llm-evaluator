@@ -1,10 +1,9 @@
-# GENERATED FROM SPEC: .sdlc/specs/experiment-runner/spec.md
+"""Typer CLI entry point for the experiment runner."""
+
+# SPEC: .sdlc/specs/experiment-runner/spec.md
 # IMPLEMENTS: EXPERIMENT-RUNNER:REQ-004, EXPERIMENT-RUNNER:REQ-014, EXPERIMENT-RUNNER:REQ-015,
 # IMPLEMENTS: EXPERIMENT-RUNNER:REQ-016, EXPERIMENT-RUNNER:REQ-032, EXPERIMENT-RUNNER:REQ-033,
-# IMPLEMENTS: RULE-011, RULE-012
-# IMPLEMENTS: EXPERIMENT-RUNNER:REQ-035, EXPERIMENT-RUNNER:REQ-038
-
-"""Typer CLI entry point for the experiment runner."""
+# IMPLEMENTS: EXPERIMENT-RUNNER:REQ-035, EXPERIMENT-RUNNER:REQ-038, RULE-011, RULE-012
 
 from __future__ import annotations
 

@@ -1,6 +1,7 @@
-# COVERS: EXPERIMENT-RUNNER:REQ-001, EXPERIMENT-RUNNER:UT-001
-
 """Tests for session name generation."""
+
+# SPEC: .sdlc/specs/experiment-runner/spec.md
+# COVERS: EXPERIMENT-RUNNER:REQ-001, EXPERIMENT-RUNNER:UT-001
 
 from __future__ import annotations
 

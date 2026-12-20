@@ -1,11 +1,12 @@
-# COVERS: EXPERIMENT-RUNNER:REQ-037, EXPERIMENT-RUNNER:UT-062
-
 """A custom ``CliAdapter`` implementation used to test dotted-path loading.
 
 Imported by ``resolve_cli_adapter`` via ``ExperimentConfig.cli_template =
 "tests.fixtures.custom_adapter.FakeAdapter"`` in
 ``tests/experiment-runner/test_cli_adapters.py`` (UT-062).
 """
+
+# SPEC: .sdlc/specs/experiment-runner/spec.md
+# COVERS: EXPERIMENT-RUNNER:REQ-037, EXPERIMENT-RUNNER:UT-062
 
 from __future__ import annotations
 

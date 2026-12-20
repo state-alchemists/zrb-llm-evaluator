@@ -1,8 +1,7 @@
-# GENERATED FROM SPEC: .sdlc/specs/experiment-runner/spec.md
-# IMPLEMENTS: EXPERIMENT-RUNNER:REQ-019, EXPERIMENT-RUNNER:REQ-043,
-# IMPLEMENTS: EXPERIMENT-RUNNER:REQ-045
-
 """Parse cost / token summary lines and tool calls from zrb output."""
+
+# SPEC: .sdlc/specs/experiment-runner/spec.md
+# IMPLEMENTS: EXPERIMENT-RUNNER:REQ-019, EXPERIMENT-RUNNER:REQ-043, EXPERIMENT-RUNNER:REQ-045
 
 from __future__ import annotations
 

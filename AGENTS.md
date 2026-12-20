@@ -26,3 +26,4 @@ zrb-llm-evaluator run --models openai:gpt-4o google-gla:gemini-2.5-flash
 | `.sdlc/docs/tech.md` | Tech decisions |
 | `.sdlc/docs/test-strategy.md` | Testing approach |
 | `.sdlc/rules.md` | Project constitution (invariants) |
+| `.sdlc/map/MAP.md` | Code map contract and live navigation index (`.sdlc/map/pages/index.md`) |

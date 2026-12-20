@@ -1,10 +1,10 @@
-# GENERATED FROM SPEC: .sdlc/specs/experiment-runner/spec.md
+"""Pydantic v2 models for the experiment runner."""
+
+# SPEC: .sdlc/specs/experiment-runner/spec.md
 # IMPLEMENTS: EXPERIMENT-RUNNER:REQ-003, EXPERIMENT-RUNNER:REQ-015, EXPERIMENT-RUNNER:REQ-017,
 # IMPLEMENTS: EXPERIMENT-RUNNER:REQ-019, EXPERIMENT-RUNNER:NFR-002, RULE-001, RULE-003
 # IMPLEMENTS: EXPERIMENT-RUNNER:REQ-035, EXPERIMENT-RUNNER:REQ-036, EXPERIMENT-RUNNER:REQ-037,
 # IMPLEMENTS: EXPERIMENT-RUNNER:REQ-038, EXPERIMENT-RUNNER:REQ-039
-
-"""Pydantic v2 models for the experiment runner."""
 
 from __future__ import annotations
 

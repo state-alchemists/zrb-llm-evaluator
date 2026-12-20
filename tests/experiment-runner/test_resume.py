@@ -1,6 +1,7 @@
-# COVERS: EXPERIMENT-RUNNER:REQ-006, EXPERIMENT-RUNNER:UT-006
-
 """Tests for resume functionality."""
+
+# SPEC: .sdlc/specs/experiment-runner/spec.md
+# COVERS: EXPERIMENT-RUNNER:REQ-006, EXPERIMENT-RUNNER:UT-006
 
 from __future__ import annotations
 

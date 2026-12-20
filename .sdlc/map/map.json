@@ -1,0 +1,37 @@
+{
+  "pages": [
+    ".sdlc/map/pages"
+  ],
+  "unknowns": ".sdlc/map/unknowns",
+  "readme": ".sdlc/map/pages/index.md",
+  "line_cap": 150,
+  "sections": [
+    "In one paragraph",
+    "How it works",
+    "Diagram",
+    "Where it lives",
+    "What breaks if you change it",
+    "Unverified"
+  ],
+  "checkers": [],
+  "shapeless": {},
+  "tiers": [
+    "systems",
+    "stories"
+  ],
+  "repositories": {
+    "": "."
+  },
+  "subroots": [],
+  "prefix_roots": {},
+  "workspace": null,
+  "exclude": [
+    ".git",
+    "node_modules",
+    ".venv",
+    "vendor",
+    "dist",
+    "build",
+    "__pycache__"
+  ]
+}
