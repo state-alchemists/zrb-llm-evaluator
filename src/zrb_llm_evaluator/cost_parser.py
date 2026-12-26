@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -287,7 +288,7 @@ def count_tool_calls_from_history(history_path: Path) -> tuple[list[str], int]:
     return names, len(names)
 
 
-def build_trial_trace(history_path: Path) -> TrialTrace:
+def build_trial_trace(history_path: Path, since: datetime | None = None) -> TrialTrace:
     """Build a :class:`TrialTrace` from a recorded session history file.
 
     Tolerant of missing files and malformed JSON — returns an empty
@@ -297,6 +298,9 @@ def build_trial_trace(history_path: Path) -> TrialTrace:
     Args:
     ----
         history_path: Path to the ``{session_name}.json`` history file.
+        since: When set, only entries stamped at or after it are read, so a
+            seeded prior conversation (REQ-050) is not taken for the trial's
+            own work. Entries with no timestamp are kept.
 
     Returns:
     -------
@@ -315,12 +319,16 @@ def build_trial_trace(history_path: Path) -> TrialTrace:
     entries = _iter_history_entries(data)
     tool_calls: list[ToolCallRecord] = []
     assistant_chunks: list[str] = []
+    final_text = ""
     turn_count = 0
 
     for entry in entries:
+        if since is not None and _stamped_before(entry, since):
+            continue
         # pydantic-ai ModelResponse shape — parts list with mixed kinds.
         parts = entry.get("parts")
         if isinstance(parts, list):
+            entry_texts: list[str] = []
             for part in parts:
                 if not isinstance(part, dict):
                     continue
@@ -334,6 +342,9 @@ def build_trial_trace(history_path: Path) -> TrialTrace:
                     chunk = part.get("content")
                     if isinstance(chunk, str) and chunk:
                         assistant_chunks.append(chunk)
+                        entry_texts.append(chunk)
+            if entry_texts and entry.get("kind") == "response":
+                final_text = "\n".join(entry_texts)
             if entry.get("kind") == "response" or any(
                 isinstance(p, dict) and p.get("part_kind") == "text"
                 for p in parts
@@ -369,8 +380,25 @@ def build_trial_trace(history_path: Path) -> TrialTrace:
         tool_calls=tool_calls,
         tool_names=[tc.name for tc in tool_calls],
         assistant_text="\n".join(assistant_chunks),
+        final_text=final_text,
         turn_count=turn_count,
     )
+
+
+def _stamped_before(entry: dict[str, Any], since: datetime) -> bool:
+    """Whether every timestamp on *entry* (or its parts) is earlier than *since*."""
+    stamps = [entry.get("timestamp")]
+    parts = entry.get("parts")
+    if isinstance(parts, list):
+        stamps += [p.get("timestamp") for p in parts if isinstance(p, dict)]
+    parsed = []
+    for stamp in stamps:
+        if isinstance(stamp, str):
+            try:
+                parsed.append(datetime.fromisoformat(stamp.replace("Z", "+00:00")))
+            except ValueError:
+                continue
+    return bool(parsed) and max(parsed) < since
 
 
 def _coerce_tool_args(raw: Any) -> dict[str, Any]:

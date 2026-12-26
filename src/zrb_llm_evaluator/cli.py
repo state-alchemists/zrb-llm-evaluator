@@ -111,6 +111,14 @@ def run(
             "under test grade itself."
         ),
     ),
+    isolate_home: bool = typer.Option(
+        False,
+        "--isolate-home",
+        help=(
+            "Run each trial with HOME set to an empty per-trial directory, so "
+            "the CLI cannot read the operator's config, skills or memory."
+        ),
+    ),
 ) -> None:
     """Run a full experiment: N models x M test cases x T trials."""
     _setup_logging()
@@ -149,6 +157,7 @@ def run(
             env_prefix=env_prefix,
             cli_template=cli_template,
             honor_verification_marker=honor_verification_marker,
+            isolate_home=isolate_home,
         )
     except Exception as exc:
         typer.echo(f"Configuration error: {exc}", err=True)

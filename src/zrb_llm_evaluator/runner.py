@@ -18,6 +18,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import logging
 import os
@@ -215,6 +216,13 @@ class ResumeManager:
 # @sdlc EXPERIMENT-RUNNER:REQ-021, EXPERIMENT-RUNNER:REQ-022, EXPERIMENT-RUNNER:REQ-023,
 # @sdlc EXPERIMENT-RUNNER:REQ-024, EXPERIMENT-RUNNER:REQ-035,
 # @sdlc EXPERIMENT-RUNNER:REQ-039, EXPERIMENT-RUNNER:REQ-040
+
+def _opaque_cell_name(model: str, test_case: str, trial_index: int) -> str:
+    """Return a stable cell name that reveals nothing about what it tests."""
+    digest = hashlib.sha256(f"{model}\0{test_case}\0{trial_index}".encode()).hexdigest()
+    return f"t{digest[:12]}"
+
+
 class TrialRunner:
     """Executes a single trial as a subprocess.
 
@@ -276,19 +284,38 @@ class TrialRunner:
         """
         safe_model = make_safe_name(model)
         cell_dir = self._output_dir / safe_model / self._test_case.name / f"trial-{trial_index}"
+        # @sdlc EXPERIMENT-RUNNER:REQ-049: with isolation on, the cell's real
+        # directory has a name that says nothing, and the readable path is a
+        # link to it. The agent's cwd resolves through the link, so it never
+        # sees the test case's name — a name like `stale-notes` tells the agent
+        # what is being measured.
+        real_cell_dir = (
+            self._output_dir
+            / ".cells"
+            / _opaque_cell_name(model, self._test_case.name, trial_index)
+            if self._config.isolate_home
+            else cell_dir
+        )
 
         # If cell_dir survived a prior incomplete attempt (interrupted before
         # the result was appended), wipe it so the retry starts from a pristine
         # staged workdir rather than overlaying onto stale LLM artifacts.
         # @sdlc EXPERIMENT-RUNNER:REQ-031
+        if cell_dir.is_symlink():
+            cell_dir.unlink()
         if cell_dir.exists():
             shutil.rmtree(cell_dir)
-        cell_dir.mkdir(parents=True, exist_ok=True)
+        if real_cell_dir.exists():
+            shutil.rmtree(real_cell_dir)
+        real_cell_dir.mkdir(parents=True, exist_ok=True)
+        if real_cell_dir != cell_dir:
+            cell_dir.parent.mkdir(parents=True, exist_ok=True)
+            cell_dir.symlink_to(real_cell_dir.resolve(), target_is_directory=True)
 
         # Nested workdir is the subprocess cwd; evaluation artifacts
         # (stdout.log, history/) live as siblings in cell_dir and are
         # invisible to the LLM (per ADR-7 / EXPERIMENT-RUNNER:REQ-020 / EXPERIMENT-RUNNER:REQ-021).
-        nested_workdir = cell_dir / "workdir"
+        nested_workdir = real_cell_dir / "workdir"
         nested_workdir.mkdir(parents=True, exist_ok=True)
 
         # Stage the test case's workdir contents into the nested workdir
@@ -302,8 +329,12 @@ class TrialRunner:
                 self._test_case.workdir, nested_workdir, dirs_exist_ok=True,
             )
 
-        session_name = make_session_name(model, self._test_case.name, trial_index)
-        history_dir = cell_dir / "history"
+        session_name = (
+            real_cell_dir.name
+            if real_cell_dir != cell_dir
+            else make_session_name(model, self._test_case.name, trial_index)
+        )
+        history_dir = real_cell_dir / "history"
         history_dir.mkdir(parents=True, exist_ok=True)
 
         # @sdlc EXPERIMENT-RUNNER:REQ-016: per-trial state isolation. Sibling of
@@ -312,10 +343,10 @@ class TrialRunner:
         # that is the usage log (`{env_prefix}_LLM_USAGE_DIR`), whose rows carry
         # the session name the trial's token counts are read back by. The
         # directory keeps its old `notes` name so existing cell layouts match.
-        state_dir = cell_dir / "notes"
+        state_dir = real_cell_dir / "notes"
         state_dir.mkdir(parents=True, exist_ok=True)
 
-        log_path = cell_dir / "stdout.log"
+        log_path = real_cell_dir / "stdout.log"
         # @sdlc EXPERIMENT-RUNNER:REQ-035, EXPERIMENT-RUNNER:REQ-040: argv, env, and the
         # history file location are entirely adapter-owned — no CLI-specific
         # logic lives in the runner itself (RULE-005).
@@ -323,9 +354,46 @@ class TrialRunner:
         env = self._cli_adapter.build_env(
             os.environ.copy(), history_dir, state_dir, self._config.env_prefix,
         )
+        # @sdlc EXPERIMENT-RUNNER:REQ-046: an empty HOME per cell, a sibling of
+        # workdir/ like the other evaluation artifacts. Set after the adapter so
+        # it holds whatever the adapter built.
+        if self._config.isolate_home:
+            home_dir = real_cell_dir / "home"
+            home_dir.mkdir(parents=True, exist_ok=True)
+            env["HOME"] = str(home_dir)
         argv = self._cli_adapter.build_argv(
             self._config.cli_name, model, self._test_case.instruction, session_name,
         )
+
+        # @sdlc EXPERIMENT-RUNNER:REQ-050: resume a seeded conversation. Only
+        # what is stamped after this moment is the trial's own work.
+        if self._test_case.seed_history is not None:
+            shutil.copyfile(self._test_case.seed_history, history_log_path)
+        trace_since = datetime.now(timezone.utc)
+
+        # @sdlc EXPERIMENT-RUNNER:REQ-047: a fixture that failed to build is not
+        # the agent's failure, so the trial is ERROR and the agent never runs.
+        setup_error = await self._run_setup(nested_workdir, env, real_cell_dir / "setup.log")
+        if setup_error:
+            return TrialResult(
+                model=model,
+                test_case=self._test_case.name,
+                trial_index=trial_index,
+                status="ERROR",
+                duration=0.0,
+                exit_code=-1,
+                log_path=str(history_log_path),
+                stdout_log_path=str(real_cell_dir / "setup.log"),
+                verification_result=ValidationResult(
+                    status="FAIL",
+                    score=0.0,
+                    details=[
+                        ValidationCheck(
+                            name="setup", passed=False, message=setup_error,
+                        ),
+                    ],
+                ),
+            )
 
         start = time.monotonic()
         # Stream subprocess stdout/stderr directly to disk so partial output
@@ -369,9 +437,7 @@ class TrialRunner:
                     # partial history on disk even for adapters that don't
                     # write it out-of-band (e.g. Claude Code, opencode).
                     self._snapshot_history_if_missing(history_log_path, log_path)
-                    tool_calls, tool_call_count = self._cli_adapter.extract_tool_calls(
-                        history_log_path,
-                    )
+                    tool_calls, tool_call_count = self._new_tool_calls(history_log_path)
                     # Forensic validation: the agent may have finished the
                     # actual work before hanging, so record what the
                     # validator thinks of the on-disk state. The status
@@ -379,7 +445,7 @@ class TrialRunner:
                     # but complete" distinguishable from "timed out with
                     # nothing done" in the results.
                     timeout_verification = self._validate_after_timeout(
-                        nested_workdir, log_path, history_log_path,
+                        nested_workdir, log_path, history_log_path, trace_since,
                     )
                     return TrialResult(
                         model=model,
@@ -435,7 +501,7 @@ class TrialRunner:
             if status not in ("TIMEOUT", "ERROR") and self._test_case.validator is not None:
                 try:
                     # @sdlc EXPERIMENT-RUNNER:REQ-009
-                    trace = build_trial_trace(history_log_path)
+                    trace = build_trial_trace(history_log_path, since=trace_since)
                     verification_result = self._test_case.validator.validate(
                         output_dir=nested_workdir,
                         log_content=full_output,
@@ -459,9 +525,7 @@ class TrialRunner:
                         ],
                     )
 
-            tool_calls, tool_call_count = self._cli_adapter.extract_tool_calls(
-                history_log_path,
-            )
+            tool_calls, tool_call_count = self._new_tool_calls(history_log_path)
             return TrialResult(
                 model=model,
                 test_case=self._test_case.name,
@@ -486,9 +550,7 @@ class TrialRunner:
             duration = time.monotonic() - start
             log_path.write_text(f"[ERROR: {exc}]\n", encoding="utf-8")
             self._snapshot_history_if_missing(history_log_path, log_path)
-            tool_calls, tool_call_count = self._cli_adapter.extract_tool_calls(
-                history_log_path,
-            )
+            tool_calls, tool_call_count = self._new_tool_calls(history_log_path)
             return TrialResult(
                 model=model,
                 test_case=self._test_case.name,
@@ -556,6 +618,45 @@ class TrialRunner:
         except OSError:
             return 0
 
+    # @sdlc EXPERIMENT-RUNNER:REQ-050
+    def _new_tool_calls(self, history_log_path: Path) -> tuple[list[str], int]:
+        """Return the adapter's tool calls, minus those a seeded history already held."""
+        names, count = self._cli_adapter.extract_tool_calls(history_log_path)
+        seeded = self._test_case.seed_tool_call_count
+        if seeded and count >= seeded:
+            return names[seeded:], count - seeded
+        return names, count
+
+    # @sdlc EXPERIMENT-RUNNER:REQ-047
+    async def _run_setup(
+        self, workdir: Path, env: dict[str, str], setup_log: Path,
+    ) -> str:
+        """Run the test case's ``setup.sh`` in ``workdir``; return an error or ``""``.
+
+        Output goes to ``setup.log`` beside ``stdout.log``. The script gets the
+        trial's own environment, so an isolated HOME (REQ-046) applies to it too.
+        """
+        script = self._test_case.setup_script
+        if script is None:
+            return ""
+        with open(setup_log, "wb") as log_file:
+            proc = await asyncio.create_subprocess_exec(
+                "bash", str(script),
+                cwd=str(workdir),
+                env=env,
+                stdout=log_file,
+                stderr=asyncio.subprocess.STDOUT,
+            )
+            try:
+                await asyncio.wait_for(proc.wait(), timeout=self._config.timeout)
+            except asyncio.TimeoutError:
+                proc.kill()
+                await proc.wait()
+                return f"setup.sh timed out after {self._config.timeout}s"
+        if proc.returncode:
+            return f"setup.sh exited {proc.returncode}; see {setup_log.name}"
+        return ""
+
     # @sdlc EXPERIMENT-RUNNER:REQ-008, EXPERIMENT-RUNNER:REQ-040
     @staticmethod
     def _snapshot_history_if_missing(history_log_path: Path, stdout_log_path: Path) -> None:
@@ -590,6 +691,7 @@ class TrialRunner:
         nested_workdir: Path,
         log_path: Path,
         history_log_path: Path,
+        since: datetime | None = None,
     ) -> ValidationResult | None:
         """Run the validator over a timed-out trial's on-disk state.
 
@@ -605,7 +707,7 @@ class TrialRunner:
                 if log_path.is_file()
                 else ""
             )
-            trace = build_trial_trace(history_log_path)
+            trace = build_trial_trace(history_log_path, since=since)
             return self._test_case.validator.validate(
                 output_dir=nested_workdir,
                 log_content=log_content,

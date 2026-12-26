@@ -60,8 +60,14 @@ Each test case is a directory containing:
 my-cases/<test-name>/
 ├── instruction.txt    # Required — the prompt sent to the LLM
 ├── validator.py       # Required — validation logic (see below)
-└── workdir/           # Optional — files copied into the trial's working directory
+├── workdir/           # Optional — files copied into the trial's working directory
+├── setup.sh           # Optional — run in the staged workdir before the agent starts
+└── history.json       # Optional — a prior conversation the trial resumes
 ```
+
+`setup.sh` builds what a copied tree cannot carry, such as a git history. It runs with `bash` in the trial's workdir and the trial's environment; its output goes to `setup.log` beside `stdout.log`. A non-zero exit marks the trial `ERROR` and the agent never runs.
+
+`history.json` is a prior conversation in the CLI's own history format (for zrb, a pydantic-ai message list). It is copied to the trial's session file, so the instruction arrives deep into a session. Validators see only what the trial added: the trace keeps entries stamped after the trial started, and the seeded conversation's tool calls are left out of the counts. Stamp every seeded entry with a past timestamp.
 
 ### Writing a Validator
 
@@ -104,6 +110,7 @@ The `trace` parameter is a `TrialTrace` parsed from the per-trial session histor
 - `tool_calls: list[ToolCallRecord]` — every tool invocation with `name` and `args` dict
 - `tool_names: list[str]` — convenience list of just the names, in order
 - `assistant_text: str` — concatenated assistant message text
+- `final_text: str` — the text of the last response only: the answer the user was left with
 - `turn_count: int`
 
 Use it to assert *how* the agent succeeded (e.g., "called the right tool", "iterated at least twice", "never invoked an HTTP tool with secret values") rather than only the final filesystem state. Validators that don't need trajectory data can ignore the parameter.
@@ -146,6 +153,7 @@ zrb-llm-evaluator run \
 | `--cli-template` | `zrb` | Which `CliAdapter` to use: `zrb`, `claude-code`, `opencode`, or a dotted import path to a custom adapter class |
 | `--env-prefix` | `ZRB` | Env var prefix for the `zrb` adapter's history/journal dirs (`{prefix}_LLM_*`) |
 | `--honor-verification-marker` | off | Let a `VERIFICATION_RESULT:` line in the agent's own stdout override the validator verdict. Off by default — letting the agent under test grade itself is opt-in |
+| `--isolate-home` | off | Run each trial with `HOME` set to an empty `home/` directory in its cell, so the CLI cannot read the operator's config, skills, memory or instruction files, and parallel trials share no state. The cell's real directory is also renamed to an opaque hash under `.cells/`, linked from the readable path, so the agent's cwd does not name the test case. Leave it off for a CLI that keeps its login under `HOME` |
 | `--output-dir` | `./out` | Output directory for results |
 
 Output: `results.json` (structured) + `report.md` (human-readable).

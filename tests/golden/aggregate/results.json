@@ -14,7 +14,8 @@
     "cli_version": "",
     "env_prefix": "ZRB",
     "cli_template": "zrb",
-    "honor_verification_marker": false
+    "honor_verification_marker": false,
+    "isolate_home": false
   },
   "results": [
     {

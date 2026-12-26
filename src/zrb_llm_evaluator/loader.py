@@ -13,6 +13,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict
 
+from zrb_llm_evaluator.cost_parser import count_tool_calls_from_history
 from zrb_llm_evaluator.protocols import ValidatorProtocol
 
 
@@ -34,6 +35,18 @@ class TestCase(BaseModel):
     instruction: str
     workdir: Path
     validator: ValidatorProtocol
+    # @sdlc EXPERIMENT-RUNNER:REQ-047
+    # ``{test_case_dir}/setup.sh`` when present: run in the staged workdir
+    # before the agent starts, for state a copied tree cannot carry (a git
+    # history, a running fixture). Never staged itself.
+    setup_script: Path | None = None
+    # @sdlc EXPERIMENT-RUNNER:REQ-050
+    # ``{test_case_dir}/history.json`` when present: a prior conversation, in
+    # the CLI's own history format, that the trial resumes. It puts the agent
+    # deep into a session — earlier instructions, earlier tool output — the way
+    # real work does. Its tool calls are counted so they can be left out.
+    seed_history: Path | None = None
+    seed_tool_call_count: int = 0
 
 
 # @sdlc EXPERIMENT-RUNNER:REQ-013, RULE-004
@@ -85,11 +98,20 @@ def load_test_case(test_case_dir: Path) -> TestCase:
 
     validator = _import_validator(validator_path)
 
+    setup_path = test_case_dir / "setup.sh"
+    history_path = test_case_dir / "history.json"
+    seed_history = history_path if history_path.is_file() else None
+
     return TestCase(
         name=name,
         instruction=instruction,
         workdir=workdir,
         validator=validator,
+        setup_script=setup_path if setup_path.is_file() else None,
+        seed_history=seed_history,
+        seed_tool_call_count=(
+            count_tool_calls_from_history(seed_history)[1] if seed_history else 0
+        ),
     )
 
 
