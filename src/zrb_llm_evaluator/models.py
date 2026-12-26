@@ -75,6 +75,11 @@ class TrialTrace(BaseModel):
     tool_calls: list[ToolCallRecord] = Field(default_factory=list)
     tool_names: list[str] = Field(default_factory=list)
     assistant_text: str = ""
+    # @sdlc EXPERIMENT-RUNNER:REQ-048
+    # The text of the last response that carried text: the answer the user
+    # was left with. ``assistant_text`` joins every chunk of every turn, so a
+    # check on how the reply reads (its length, its first line) needs this.
+    final_text: str = ""
     turn_count: int = 0
 
 
@@ -143,6 +148,12 @@ class ExperimentConfig(BaseModel):
     # honoring it is opt-in for test cases whose instructions deliberately
     # ask the agent to self-report.
     honor_verification_marker: bool = False
+    # @sdlc EXPERIMENT-RUNNER:REQ-046
+    # When True, each trial runs with HOME pointed at an empty per-cell
+    # directory, so the CLI under test cannot read the operator's own config,
+    # skills, memory or instruction files, and parallel trials share no state.
+    # Off by default: a CLI that keeps its login under HOME would lose it.
+    isolate_home: bool = False
 
     # @sdlc EXPERIMENT-RUNNER:REQ-015
     @field_validator("models")
